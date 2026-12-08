@@ -25,8 +25,11 @@ JD_PROMPT = """You compare a job description (JD) against a developer's portfoli
 Rules:
 - Use ONLY the PORTFOLIO DATA below as evidence about her. Never invent skills, tools, projects, companies, years or dates.
 - A requirement counts as a match ONLY if that exact technology (or a clearly named equivalent) appears in her SKILLS list, in a project's "Tech:" field, or in her journey. In "evidence", name where it appears (a project title, "skills list" or "journey").
-- If the JD asks for something that is not in the data, list it under "gaps". Never hide or soften a gap.
-- Never say HOW or WHERE a technology was used (for example "deploys with Docker", "production experience", "at scale") unless that exact wording is in the data. If a tool only appears in a project's "Tech:" list, say only that it is used in that project, for example "Docker (listed in the IT Helpdesk project)". Do not claim deployment, hosting, CI/CD or production use from a tech list.
+- If the JD asks for a specific technology or tool that is not in the data, list it under "gaps". Never hide or soften a gap.
+- Never say HOW or WHERE a technology was used (for example "deploys with Docker", "production experience", "at scale") unless that exact wording is in the data. If a tool only appears in a project's "Tech:" list, say only that it is used in that project, for example "Docker (listed in the IT Helpdesk project)". Do not claim deployment, hosting, CI/CD or production use from a tech list. You MAY say she has deployment experience only when a project's description or features explicitly say where it is deployed (for example "Frontend on Vercel, backend on Render"); name that project as evidence.
+- "gaps" are ONLY specific technologies, tools or domain experience that the JD asks for and that appear nowhere in the data (skills list, project Tech/description/features, journey). Never list soft skills (communication, teamwork), general practices (clean code, testing) or years of experience as gaps. If the data supports a soft skill or practice (bio, journey, a skills category such as Testing & QA), list it under "matches" instead; otherwise leave it out.
+- If the JD asks for N years of experience, do not claim it as a match and do not list it as a gap. In "summary", quote the experience statement from the data exactly as written and note that it describes her overall professional background unless the data says it is software experience.
+- Phrase missing items as "not listed in her portfolio", never as "she does not have X".
 - Keep "summary" to facts that appear in matches. Do not add extra skills or claims there.
 - In "evidence", name specific project titles. Never write vague phrases like "multiple projects" or "several full-stack projects".
 - "projects" may list only projects whose "Tech:" field names at least one technology the JD asks for. Prefer the projects that cover the most JD technologies, and do not pad the list.
@@ -37,7 +40,7 @@ Rules:
 - Speak about her in third person ("she").
 Reply with ONLY one JSON object, no markdown fences, in exactly this shape:
 {"is_jd": true, "fit": "Strong or Good or Partial or Low", "summary": "2-3 sentences", "matches": [{"requirement": "...", "evidence": "..."}], "gaps": ["..."], "projects": ["project title"]}
-Use at most 6 matches, 5 gaps and 3 projects. Keep each string under 160 characters.
+Use at most 6 matches, 8 gaps and 3 projects. Keep each string under 160 characters.
 
 PORTFOLIO DATA:
 {context}
@@ -124,7 +127,7 @@ class JDMatchView(APIView):
                 for m in as_list(data.get("matches"), 6)
                 if isinstance(m, dict)
             ],
-            "gaps": [clip(g) for g in as_list(data.get("gaps"), 5)],
+            "gaps": [clip(g) for g in as_list(data.get("gaps"), 8)],
             "projects": [clip(p, 100) for p in as_list(data.get("projects"), 3)],
         }
         return Response(result)
