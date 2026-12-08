@@ -1,11 +1,11 @@
 """Portfolio backend settings. Works locally with zero setup; production is driven by env vars."""
 import os
 from pathlib import Path
-
 import dj_database_url
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-
+load_dotenv(BASE_DIR / ".env")
 
 def env_list(name, default=""):
     return [v.strip() for v in os.environ.get(name, default).split(",") if v.strip()]
@@ -121,12 +121,12 @@ REST_FRAMEWORK = {
         "rest_framework.renderers.JSONRenderer",
         "rest_framework.renderers.BrowsableAPIRenderer",
     ],
-   
+
     "DEFAULT_AUTHENTICATION_CLASSES": [],  # public read API, so no session/CSRF needed
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
-    "DEFAULT_THROTTLE_RATES": {"contact": "5/hour"},
+    "DEFAULT_THROTTLE_RATES": {"contact": "5/hour", "ask_burst": "5/minute", "ask_hour": "30/hour"},
+    "NUM_PROXIES": 1,  # Render is behind 1 proxy, so rate limit uses the real visitor IP
 }
-
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True

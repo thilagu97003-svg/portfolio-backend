@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views
+from .ask import AskView
 
 urlpatterns = [
     path("profile/", views.ProfileView.as_view()),
@@ -8,4 +9,5 @@ urlpatterns = [
     path("skills/", views.SkillList.as_view()),
     path("journey/", views.JourneyList.as_view()),
     path("contact/", views.ContactCreate.as_view()),
+    path("ask/", AskView.as_view()),
 ]

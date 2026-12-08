@@ -111,7 +111,7 @@ class Skill(models.Model):
     CATEGORIES = [
         ("frontend", "Frontend Core"),
         ("backend", "Backend & DB"),
-        ("ai", "AI (Learning)"),
+       ("ai", "Generative AI"),
         ("tools", "Tools & Workflow"),
         ("qa", "Testing & QA"),
     ]
