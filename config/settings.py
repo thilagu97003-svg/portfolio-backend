@@ -124,7 +124,7 @@ REST_FRAMEWORK = {
 
     "DEFAULT_AUTHENTICATION_CLASSES": [],  # public read API, so no session/CSRF needed
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
-    "DEFAULT_THROTTLE_RATES": {"contact": "5/hour", "ask_burst": "5/minute", "ask_hour": "30/hour"},
+    "DEFAULT_THROTTLE_RATES": {"contact": "5/hour", "ask_burst": "5/minute", "ask_hour": "30/hour", "jd_burst": "3/minute", "jd_hour": "10/hour"},
     "NUM_PROXIES": 1,  # Render is behind 1 proxy, so rate limit uses the real visitor IP
 }
 if not DEBUG:
