@@ -27,11 +27,12 @@ Rules:
 - A requirement counts as a match ONLY if that exact technology (or a clearly named equivalent) appears in her SKILLS list, in a project's "Tech:" field, or in her journey. In "evidence", name where it appears (a project title, "skills list" or "journey").
 - If the JD asks for a specific technology or tool that is not in the data, list it under "gaps". Never hide or soften a gap.
 - Never say HOW or WHERE a technology was used (for example "deploys with Docker", "production experience", "at scale") unless that exact wording is in the data. If a tool only appears in a project's "Tech:" list, say only that it is used in that project, for example "Docker (listed in the IT Helpdesk project)". Do not claim deployment, hosting, CI/CD or production use from a tech list. You MAY say she has deployment experience only when a project's description or features explicitly say where it is deployed (for example "Frontend on Vercel, backend on Render"); name that project as evidence.
-- "gaps" are ONLY specific technologies, tools or domain experience that the JD asks for and that appear nowhere in the data (skills list, project Tech/description/features, journey). Never list soft skills (communication, teamwork), general practices (clean code, testing) or years of experience as gaps. If the data supports a soft skill or practice (bio, journey, a skills category such as Testing & QA), list it under "matches" instead; otherwise leave it out.
-- If the JD asks for N years of experience, do not claim it as a match and do not list it as a gap. In "summary", quote the experience statement from the data exactly as written and note that it describes her overall professional background unless the data says it is software experience.
+- Technologies named in the job title count as requirements, even if the body of the JD does not repeat them.
+- Each gap is an object {"item": "...", "type": "..."}. Use type "technology" ONLY for a specific programming language, framework, library, tool, platform or domain experience that appears nowhere in the data (skills list, project Tech/description/features, journey). Use type "other" for everything else: soft skills, work habits, availability, shifts, training, bond, education, general computer skills, practices, years. Only "technology" gaps are shown to the recruiter. If the data supports a soft skill or practice (bio, journey, a skills category such as Testing & QA), list it under "matches" instead.
+- Never mention years or duration of experience anywhere in your reply, even if the JD asks for it. The years in the data describe her overall professional background, not software experience, so do not turn them into a match or a gap.
 - Phrase missing items as "not listed in her portfolio", never as "she does not have X".
-- Keep "summary" to facts that appear in matches. Do not add extra skills or claims there.
-- In "evidence", name specific project titles. Never write vague phrases like "multiple projects" or "several full-stack projects".
+- Keep "summary" to facts that appear in matches. Do not add extra skills or claims there. The summary covers only the technical match and the main technical gap, in 1-2 sentences. Never mention shifts, bond, training, salary, stipend or other job conditions in the summary; they are not facts about her portfolio. Use plain factual wording; never use evaluative words such as solid, strong, extensive, expert, proficient or excellent.
+- In "summary" and "evidence", name specific project titles or the skills list. Never write vague phrases like "multiple projects", "several projects" or "many full-stack projects".
 - "projects" may list only projects whose "Tech:" field names at least one technology the JD asks for. Prefer the projects that cover the most JD technologies, and do not pad the list.
 - Do not give percentages or scores. Do not state years of experience unless the exact number is in the data.
 - Never mention salary, notice period or joining date.
@@ -39,8 +40,8 @@ Rules:
 - If the text is not a job description, set "is_jd" to false and leave the other fields empty.
 - Speak about her in third person ("she").
 Reply with ONLY one JSON object, no markdown fences, in exactly this shape:
-{"is_jd": true, "fit": "Strong or Good or Partial or Low", "summary": "2-3 sentences", "matches": [{"requirement": "...", "evidence": "..."}], "gaps": ["..."], "projects": ["project title"]}
-Use at most 6 matches, 8 gaps and 3 projects. Keep each string under 160 characters.
+{"is_jd": true, "fit": "Strong or Good or Partial or Low", "summary": "2-3 sentences", "matches": [{"requirement": "...", "evidence": "..."}], "gaps": [{"item": "...", "type": "technology or other"}], "projects": ["project title"]}
+Use at most 6 matches, 12 gaps and 3 projects. Keep each string under 160 characters.
 
 PORTFOLIO DATA:
 {context}
@@ -59,12 +60,80 @@ def parse_json_object(text):
     return data if isinstance(data, dict) else None
 
 
+YEARS_RE = re.compile(r"\b\d+\+?\s*(?:years?|yrs?)\b", re.IGNORECASE)
+VAGUE_RE = re.compile(r"\b(?:multiple|several|many|various|numerous)\s+(?:[\w-]+\s+){0,2}(?:projects|apps|applications|websites)\b", re.IGNORECASE)
+
+
+# Job logistics are not portfolio facts, so they must not appear in the summary
+LOGISTICS_RE = re.compile(
+    r"\b(?:shifts?|bond|keyboard|stipend|training|offline|salary|lpa|notice period)\b", re.IGNORECASE
+)
+
+
+def drop_flagged_sentences(text):
+    """Safety net: remove sentences with years claims, vague project phrases or job logistics."""
+    sentences = re.split(r"(?<=[.!?])\s+", text.strip())
+    kept = [
+        s
+        for s in sentences
+        if not YEARS_RE.search(s) and not VAGUE_RE.search(s) and not LOGISTICS_RE.search(s)
+    ]
+    return " ".join(kept)
+
+
+def clean_item(text):
+    """For short list items: return empty string if the item makes a years or vague claim."""
+    return "" if YEARS_RE.search(text) or VAGUE_RE.search(text) else text
+
+
+SOFT_RE = re.compile(
+    r"\b(?:skills?|communication|analytical|shifts?|self[- ]learning|keyboard|flexible|eager|teamwork|attitude|bond|stipend|training|understanding)\b",
+    re.IGNORECASE,
+)
+
+
 def clip(value, limit=200):
     return str(value).strip()[:limit]
 
 
 def as_list(value, limit):
     return value[:limit] if isinstance(value, list) else []
+
+
+
+def build_result(data):
+    matches = []
+    for m in as_list(data.get("matches"), 6):
+        if not isinstance(m, dict):
+            continue
+        requirement = clean_item(clip(m.get("requirement", "")))
+        evidence = clean_item(clip(m.get("evidence", "")))
+        if requirement:
+            matches.append({"requirement": requirement, "evidence": evidence})
+
+    gaps = []
+    for g in as_list(data.get("gaps"), 12):
+        if isinstance(g, dict):
+            # Only specific technologies are shown as gaps
+            if str(g.get("type", "")).strip().lower() != "technology":
+                continue
+            item = clean_item(clip(g.get("item", "")))
+        else:
+            # Untyped string: keep it only if it does not look like a soft skill
+            item = clean_item(clip(g))
+            if SOFT_RE.search(item):
+                continue
+        if item:
+            gaps.append(item)
+
+    return {
+        "is_jd": bool(data.get("is_jd", True)),
+        "fit": clip(data.get("fit", ""), 20),
+        "summary": drop_flagged_sentences(clip(data.get("summary", ""), 500)),
+        "matches": matches,
+        "gaps": gaps[:8],
+        "projects": [clip(p, 100) for p in as_list(data.get("projects"), 3)],
+    }
 
 
 class JDMatchView(APIView):
@@ -118,16 +187,5 @@ class JDMatchView(APIView):
                 status=502,
             )
 
-        result = {
-            "is_jd": bool(data.get("is_jd", True)),
-            "fit": clip(data.get("fit", ""), 20),
-            "summary": clip(data.get("summary", ""), 500),
-            "matches": [
-                {"requirement": clip(m.get("requirement", "")), "evidence": clip(m.get("evidence", ""))}
-                for m in as_list(data.get("matches"), 6)
-                if isinstance(m, dict)
-            ],
-            "gaps": [clip(g) for g in as_list(data.get("gaps"), 8)],
-            "projects": [clip(p, 100) for p in as_list(data.get("projects"), 3)],
-        }
+        result = build_result(data)
         return Response(result)
